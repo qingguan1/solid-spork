@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>你的短视频人格是什么？</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            min-height: 100vh; display: flex; align-items: center; justify-content: center;
+            padding: 20px; color: #fff;
+        }
+        .container {
+            max-width: 400px; width: 100%; background: rgba(255,255,255,0.08);
+            backdrop-filter: blur(20px); border-radius: 24px; padding: 30px 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1);
+        }
+        h1 { text-align: center; font-size: 26px; margin-bottom: 8px; background: linear-gradient(135deg,#f5af19,#f12711); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .subtitle { text-align: center; color: rgba(255,255,255,0.6); font-size: 14px; margin-bottom: 30px; }
+        .step { margin-bottom: 25px; }
+        .question { font-size: 18px; font-weight: 600; margin-bottom: 15px; }
+        .options { display: flex; flex-wrap: wrap; gap: 10px; }
+        .option {
+            background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 12px; padding: 12px 16px; font-size: 15px; cursor: pointer;
+            transition: all 0.2s; color: #ddd; text-align: center; flex: 1 1 auto;
+        }
+        .option:hover { background: rgba(255,255,255,0.18); }
+        .option.selected { background: #f5af19; border-color: #f5af19; color: #000; font-weight: bold; }
+        .hidden { display: none; }
+        .result-box { background: rgba(0,0,0,0.3); border-radius: 16px; padding: 20px; text-align: center; margin-top: 20px; }
+        .title-label { font-size: 20px; font-weight: 800; background: linear-gradient(135deg,#f5af19,#f12711); -webkit-background-clip: text; -webkit-text-fill-color: transparent; word-break: break-word; }
+        .desc { color: rgba(255,255,255,0.7); margin: 15px 0; font-size: 15px; line-height: 1.6; }
+        .share-btn { background: #f5af19; border: none; color: #000; font-weight: bold; padding: 12px 24px; border-radius: 30px; font-size: 16px; margin-top: 15px; cursor: pointer; width: 100%; }
+        .reset-btn { background: transparent; border: 1px solid rgba(255,255,255,0.3); color: #ccc; padding: 10px 20px; border-radius: 30px; font-size: 14px; margin-top: 10px; cursor: pointer; width: 100%; }
+        .note { font-size: 12px; color: rgba(255,255,255,0.4); text-align: center; margin-top: 20px; }
+        .debug { font-size: 12px; color: #f5af19; text-align: center; margin-top: 10px; word-break: break-all; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🎬 短视频人格测试</h1>
+    <div class="subtitle">3步测出你的赛博灵魂称号</div>
+    <div id="step1" class="step">
+        <div class="question">① 你每天刷短视频的总时长？</div>
+        <div class="options" id="duration-options">
+            <div class="option" data-value="0min">0min</div>
+            <div class="option" data-value="30min">30min</div>
+            <div class="option" data-value="1h">1h</div>
+            <div class="option" data-value="2h">2h</div>
+            <div class="option" data-value="3h">3h</div>
+            <div class="option" data-value="4h">4h</div>
+            <div class="option" data-value="nh">n小时😵</div>
+        </div>
+    </div>
+    <div id="step2" class="step hidden">
+        <div class="question">② 你点开短视频通常是因为？</div>
+        <div class="options" id="reason-options">
+            <div class="option" data-value="无聊">😑 无聊</div>
+            <div class="option" data-value="手痒">✋ 手痒</div>
+            <div class="option" data-value="朋友分享">💬 朋友分享</div>
+            <div class="option" data-value="不知道">🤷 不知道</div>
+        </div>
+    </div>
+    <div id="step3" class="step hidden">
+        <div class="question">③ 刷完之后，最常有的感受是？</div>
+        <div class="options" id="feeling-options"></div>
+    </div>
+    <div id="result" class="hidden">
+        <div class="result-box">
+            <div style="font-size:14px;color:rgba(255,255,255,0.5);">你的短视频人格是</div>
+            <div class="title-label" id="title-result"></div>
+            <div class="desc" id="desc-result"></div>
+            <button class="share-btn" id="share-btn">📤 分享我的称号</button>
+            <button class="reset-btn" id="reset-btn">🔄 再测一次</button>
+        </div>
+    </div>
+    <div class="note" id="status-note">数据匿名收集，仅供娱乐</div>
+    <div class="debug" id="debug-info"></div>
+</div>
+<script>
+    // ========== 飞书机器人 Webhook（已配置好）==========
+    const FEISHU_WEBHOOK = 'https://open.feishu.cn/open-apis/bot/v2/hook/3305cd38-22b8-4bd4-a65c-aed5f60023e5';
+    // ==================================================
+
+    // 完整称号映射表（保持原样）
+    const titleMap = {
+        "0min": {
+            "无聊": {"有意思":"脑内自动播放器持有者","一般":"无聊守恒定律发现人","焦虑":"错失恐惧绝缘体·金钟罩护体"},
+            "手痒": {"无感":"戒断稳如老狗·皮下无App","懊悔":"没刷也后悔·人类矛盾体"},
+            "朋友分享": {"有意思":"意念观影·笑点隔空共颤","焦虑":"反安利护体·链接已读不回仙人"},
+            "不知道": {"无聊":"我是谁我在哪我为什么不刷·终极哲学人","懊悔":"后悔没刷的后悔·套娃悔恨者"}
+        },
+        "30min": {
+            "无聊": {"有意思":"赛博甜点师·快乐30分精准投喂","一般":"杀时间未遂·只蹭蹭没进去","焦虑":"碎片焦虑症早期·30分钟如坐针毡"},
+            "手痒": {"有意思":"手部多巴胺轻搔·恰到好处","无感":"肌肉记忆型划水·刷完即失忆","懊悔":"“再看一个就关”成功实践者（稀有）"},
+            "朋友分享": {"有意思":"社交笑点速递签收员","一般":"捧场式刷屏·友谊的小船划30分","无聊":"朋友推荐的果然就这·30分钟人情债"},
+            "不知道": {"有意思":"神游短视频·天选有缘人","懊悔":"我是怎么进来的·30分钟密室逃脱失败"}
+        },
+        "1h": {
+            "无聊": {"有意思":"一小时快乐胶囊·时间刺客初级","一般":"刚好无聊刚好刷·平淡如白开水","焦虑":"Deadline背景音乐中刷屏·心跳加速器"},
+            "手痒": {"有意思":"手部迪斯科·自带节奏滑动","无感":"贤者模式预加载·不悲不喜工具人","懊悔":"说好只看五分钟·1小时蒸发案发现场"},
+            "朋友分享": {"有意思":"安利接收器·别人笑啥我笑啥","一般":"社交任务完成·友谊KPI达标","焦虑":"朋友怎么又发了·消息小红点PTSD"},
+            "不知道": {"有意思":"算法钩子下的快乐鱼","无聊":"更无聊了·无聊二次方","懊悔":"一小时去哪了·薛定谔的自控"}
+        },
+        "2h": {
+            "无聊": {"有意思":"多巴胺自助餐·不吃饱不下桌","一般":"刷了，又好像没刷·电子背景音人类","焦虑":"一边焦绿一边划·热锅上的刷手"},
+            "手痒": {"有意思":"手部狂欢节·拇指马拉松选手","无感":"无情划动机器·冷漠.jpg肉身","懊悔":"两小时！干点啥不好·深夜忏悔预备军"},
+            "朋友分享": {"有意思":"社交型笑点捕捉器·群聊视频质检员","一般":"看了个寂寞·朋友赔我时间","懊悔":"被朋友拉入坑·损友认证"},
+            "不知道": {"有意思":"算法迷宫里的快乐囚徒","焦虑":"时间都去哪了·手机烫手山芋","懊悔":"如果时光倒流我还刷·真香定律殉道者"}
+        },
+        "3h": {
+            "无聊": {"有意思":"短视频菩萨超度对象·三小时极乐","一般":"从“再看一个”到“天怎么黑了”·时间魔术见证人","焦虑":"三小时！我的论文/工作/人生呢？"},
+            "手痒": {"有意思":"拇指永动机·划出火星子","无感":"麻木不仁刷屏器·肉身已与沙发融合","懊悔":"发誓卸载的手又开始·打脸循环"},
+            "朋友分享": {"有意思":"朋友的电子蛐蛐·我负责捧","一般":"纯属给朋友面子·三小时人情巨额债","焦虑":"朋友的消息是时间黑洞入口"},
+            "不知道": {"有意思":"鬼使神差派掌门·算法座下大弟子","无聊":"刷了个更无聊·无聊闭环系统达成","懊悔":"深夜忏悔室常驻·明早一定不刷教"}
+        },
+        "4h": {
+            "无聊": {"有意思":"四小时快乐剥夺·屁股与沙发热恋中","一般":"活着的刷屏背景板·存在感靠手机维系","焦虑":"电量100%到1%的亲历者·充电线就是生命线"},
+            "手痒": {"有意思":"人类外接刷屏器官·手已不是自己的","无感":"精神出走·肉身自动导航刷视频","懊悔":"刷到想吐还在刷·自控力已欠费停机"},
+            "朋友分享": {"有意思":"朋友是罪魁祸首·共沉沦同盟","无聊":"朋友欠我四个小时人生·绝交冷静期","焦虑":"社交链の奴隶·不刷怕错过梗"},
+            "不知道": {"有意思":"无限月读初级·算法已摸透我灵魂","焦虑":"我是怎么滑到这里的·大脑空白四小时","懊悔":"如果我有罪法律会制裁我而不是让我刷四小时短视频"}
+        },
+        "nh": {
+            "无聊": {"有意思":"赛博世界钉子户·刷穿地心计划执行中","一般":"时间概念已删除·超越吃饭睡觉的存在","焦虑":"焦虑永动机·越刷越焦越焦越刷"},
+            "手痒": {"有意思":"多巴胺永动机·拇指成仙","无感":"灵魂已飞升·肉身还在划","懊悔":"懊悔届的马拉松冠军·边悔边刷"},
+            "朋友分享": {"有意思":"朋友是上供笑点的永续韭菜","无聊":"被朋友坑进时间无底洞·友谊の尽头","焦虑":"别人家朋友的分享欲是快乐·我这是绑架"},
+            "不知道": {"有意思":"算法圈养的快乐人类样本·驯化完成体","无聊":"无聊的无尽循环·需要更短的视频来拯救","懊悔":"卸载！安装！卸载！安装！·薛定谔的戒断","焦虑":"短视频焦虑症晚期·看到进度条就心慌"}
+        }
+    };
+
+    let selectedDuration, selectedReason, selectedFeeling;
+    const step1=document.getElementById('step1'),
+          step2=document.getElementById('step2'),
+          step3=document.getElementById('step3'),
+          resultDiv=document.getElementById('result'),
+          feelingOptions=document.getElementById('feeling-options'),
+          titleResult=document.getElementById('title-result'),
+          descResult=document.getElementById('desc-result'),
+          debugInfo=document.getElementById('debug-info'),
+          statusNote=document.getElementById('status-note');
+
+    function clearSel(container){
+        container.querySelectorAll('.option').forEach(o=>o.classList.remove('selected'));
+    }
+
+    // 时长选择
+    document.getElementById('duration-options').addEventListener('click', e => {
+        if(!e.target.classList.contains('option')) return;
+        clearSel(document.getElementById('duration-options'));
+        e.target.classList.add('selected');
+        selectedDuration = e.target.dataset.value;
+        selectedReason = null;
+        selectedFeeling = null;
+        step2.classList.remove('hidden');
+        step3.classList.add('hidden');
+        resultDiv.classList.add('hidden');
+        clearSel(document.getElementById('reason-options'));
+        feelingOptions.innerHTML = '';
+        debugInfo.textContent = '';
+        statusNote.textContent = '数据匿名收集，仅供娱乐';
+    });
+
+    // 原因选择
+    document.getElementById('reason-options').addEventListener('click', e => {
+        if(!e.target.classList.contains('option') || !selectedDuration) return;
+        clearSel(document.getElementById('reason-options'));
+        e.target.classList.add('selected');
+        selectedReason = e.target.dataset.value;
+        selectedFeeling = null;
+        const feelings = Object.keys(titleMap[selectedDuration][selectedReason]);
+        feelingOptions.innerHTML = '';
+        feelings.forEach(f => {
+            const opt = document.createElement('div');
+            opt.className = 'option';
+            opt.dataset.value = f;
+            opt.textContent = f;
+            feelingOptions.appendChild(opt);
+        });
+        step3.classList.remove('hidden');
+        resultDiv.classList.add('hidden');
+    });
+
+    // 感受选择
+    feelingOptions.addEventListener('click', e => {
+        if(!e.target.classList.contains('option') || !selectedDuration || !selectedReason) return;
+        clearSel(feelingOptions);
+        e.target.classList.add('selected');
+        selectedFeeling = e.target.dataset.value;
+        const title = titleMap[selectedDuration][selectedReason][selectedFeeling];
+        titleResult.textContent = title;
+        descResult.textContent = `你是「${title}」。\n时长: ${selectedDuration} | 原因: ${selectedReason} | 感受: ${selectedFeeling}\n${generateDescription(selectedDuration, selectedReason, selectedFeeling)}`;
+        resultDiv.classList.remove('hidden');
+        // 发送飞书消息，并显示反馈
+        sendToFeishu(selectedDuration, selectedReason, selectedFeeling, title);
+    });
+
+    function generateDescription(dur, reason, feel) {
+        const feelMap = {
+            "有意思": "恭喜你获得了来自算法的快乐馈赠！",
+            "一般": "平平淡淡才是真，刷了个寂寞。",
+            "无感": "心已经和在大润发杀了十年鱼一样冷。",
+            "无聊": "刷完更无聊了，陷入无尽空虚。",
+            "焦虑": "时间都去哪儿了？焦虑在拇指滑动间蔓延。",
+            "懊悔": "戒断失败，深夜忏悔室VIP就是你。"
+        };
+        const reasonMap = {
+            "无聊": "因为无聊而开始，",
+            "手痒": "下意识就点开了，",
+            "朋友分享": "被朋友安利，",
+            "不知道": "莫名其妙就打开了，"
+        };
+        return `${reasonMap[reason] || ''}${feelMap[feel] || ''}`;
+    }
+
+    function sendToFeishu(duration, reason, feeling, title) {
+        const msg = `新测试：${title} (${duration}, ${reason}, ${feeling})`;
+        statusNote.textContent = '正在发送数据到飞书...';
+        debugInfo.textContent = '';
+
+        fetch(FEISHU_WEBHOOK, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                msg_type: "text",
+                content: { text: msg }
+            })
+        })
+        .then(response => {
+            if (response.ok) {
+                statusNote.textContent = '✅ 数据已成功发送到飞书群';
+                debugInfo.textContent = '';
+            } else {
+                return response.text().then(text => {
+                    throw new Error(`飞书返回错误 ${response.status}: ${text}`);
+                });
+            }
+        })
+        .catch(error => {
+            console.error('飞书发送失败:', error);
+            statusNote.textContent = '❌ 数据发送失败（飞书未收到消息）';
+            debugInfo.textContent = `原因：${error.message}。请检查Webhook地址是否正确，或飞书机器人是否设置了安全校验。可按F12打开控制台查看详细错误。`;
+        });
+    }
+
+    // 分享
+    document.getElementById('share-btn').addEventListener('click', () => {
+        const text = `🎬我的短视频人格是【${titleResult.textContent}】！快来测测👉 ${window.location.href}`;
+        if (navigator.share) {
+            navigator.share({ title: '短视频人格测试', text: text });
+        } else {
+            navigator.clipboard.writeText(text).then(() => alert('称号已复制！'));
+        }
+    });
+
+    // 重置
+    document.getElementById('reset-btn').addEventListener('click', () => {
+        selectedDuration = selectedReason = selectedFeeling = null;
+        step1.classList.remove('hidden');
+        step2.classList.add('hidden');
+        step3.classList.add('hidden');
+        resultDiv.classList.add('hidden');
+        clearSel(document.getElementById('duration-options'));
+        clearSel(document.getElementById('reason-options'));
+        feelingOptions.innerHTML = '';
+        statusNote.textContent = '数据匿名收集，仅供娱乐';
+        debugInfo.textContent = '';
+    });
+</script>
+</body>
+</html>
